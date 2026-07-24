@@ -330,10 +330,14 @@ HTML;
             }
 
             $isPaid = (int) ($transactionData['paid'] ?? 0) === 1;
-            $apiTotal = (float) ($transactionData['total'] ?? 0);
-            $expectedTotal = (float) $this->amount;
+            $amountValid = true;
+            if ($this->amount !== null) {
+                $apiTotal = (float) ($transactionData['total'] ?? 0);
+                $expectedTotal = (float) $this->amount;
+                $amountValid = (abs($apiTotal - $expectedTotal) < 0.01);
+            }
 
-            if ($isPaid && $apiTotal === $expectedTotal) {
+            if ($isPaid && $amountValid) {
                 return [
                     'success' => true,
                     'payment_id' => $resolvedIntentKey,
