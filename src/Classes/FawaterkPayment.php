@@ -132,9 +132,9 @@ class FawaterkPayment extends BaseController implements PaymentInterface
                 ],
             ],
             'redirectionUrls' => [
-                'successUrl' => $verifyUrl . '?status=success',
-                'failUrl' => $verifyUrl . '?status=fail',
-                'pendingUrl' => $verifyUrl . '?status=pending',
+                'successUrl' => $verifyUrl . '?status=success&ref=' . urlencode($localReference),
+                'failUrl' => $verifyUrl . '?status=fail&ref=' . urlencode($localReference),
+                'pendingUrl' => $verifyUrl . '?status=pending&ref=' . urlencode($localReference),
                 'webhookUrl' => $verifyUrl . '_json',
             ],
             'pay_load' => [
@@ -257,17 +257,21 @@ HTML;
      */
     public function verify(Request $request): array
     {
-        $intentKey = $request->input('intent_key')
+        $identifier = $request->input('intent_key')
             ?? $request->input('transaction_key')
             ?? $request->input('invoice_key')
             ?? $request->input('invoiceKey');
+        $invoiceId = $request->input('invoice_id')
+            ?? $request->input('invoiceId')
+            ?? $request->input('transaction_id');
+        $ref = $request->input('ref');
         $status = $request->input('status') ?? $request->input('invoice_status') ?? 'success';
 
-        if (!$intentKey) {
+        if (!$identifier && !$invoiceId && !$ref) {
             return [
                 'success' => false,
                 'payment_id' => null,
-                'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Missing transaction key',
+                'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Missing transaction identifier',
                 'process_data' => $request->all(),
             ];
         }
@@ -275,37 +279,40 @@ HTML;
         if (in_array(strtolower($status), ['fail', 'failed', 'cancel', 'cancelled', 'expired'])) {
             return [
                 'success' => false,
-                'payment_id' => $intentKey,
+                'payment_id' => $identifier ?? $invoiceId ?? $ref,
                 'message' => __('dpsoft::messages.PAYMENT_FAILED'),
                 'process_data' => $request->all(),
             ];
         }
 
         try {
+            $lookupKey = $identifier ?? $invoiceId;
             $response = Http::withHeaders($this->getAuthHeaders())
                 ->post($this->fawaterk_base_url . '/api/v3/getTransactionData', [
-                    'intent_key' => $intentKey,
+                    'intent_key' => $lookupKey,
                 ]);
 
             $responseData = $response->json();
 
             if (!$response->successful() || ($responseData['status'] ?? '') !== 'success') {
+                $paymentId = $identifier ?? $ref ?? $invoiceId;
                 return [
                     'success' => false,
-                    'payment_id' => $intentKey,
+                    'payment_id' => $paymentId,
                     'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Could not verify transaction',
                     'process_data' => $responseData,
                 ];
             }
 
             $transactionData = $responseData['data'] ?? [];
+            $resolvedIntentKey = $transactionData['intent_key'] ?? $identifier ?? $ref ?? $invoiceId;
 
             if ($request->has('transactionHashKey')) {
                 $expectedHash = $this->generateTransactionHashKey($request->all());
                 if (!hash_equals($expectedHash, $request->input('transactionHashKey'))) {
                     return [
                         'success' => false,
-                        'payment_id' => $intentKey,
+                        'payment_id' => $resolvedIntentKey,
                         'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Invalid webhook hash',
                         'process_data' => $request->all(),
                     ];
@@ -315,7 +322,7 @@ HTML;
                 if (!hash_equals($expectedHash, $request->input('hashKey'))) {
                     return [
                         'success' => false,
-                        'payment_id' => $intentKey,
+                        'payment_id' => $resolvedIntentKey,
                         'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Invalid webhook hash',
                         'process_data' => $request->all(),
                     ];
@@ -324,13 +331,12 @@ HTML;
 
             $isPaid = (int) ($transactionData['paid'] ?? 0) === 1;
             $apiTotal = (float) ($transactionData['total'] ?? 0);
-            $apiCurrency = $transactionData['currency'] ?? '';
             $expectedTotal = (float) $this->amount;
 
             if ($isPaid && $apiTotal === $expectedTotal) {
                 return [
                     'success' => true,
-                    'payment_id' => $intentKey,
+                    'payment_id' => $resolvedIntentKey,
                     'message' => __('dpsoft::messages.PAYMENT_DONE'),
                     'process_data' => $transactionData,
                 ];
@@ -338,14 +344,14 @@ HTML;
 
             return [
                 'success' => false,
-                'payment_id' => $intentKey,
+                'payment_id' => $resolvedIntentKey,
                 'message' => __('dpsoft::messages.PAYMENT_FAILED'),
                 'process_data' => $transactionData,
             ];
         } catch (\Exception $e) {
             return [
                 'success' => false,
-                'payment_id' => $intentKey,
+                'payment_id' => $identifier ?? $ref ?? $invoiceId,
                 'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': ' . $e->getMessage(),
                 'process_data' => ['error' => $e->getMessage()],
             ];
