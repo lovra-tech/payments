@@ -39,20 +39,14 @@ return [
     'FAWRY_PAY_MODE'=>env('FAWRY_PAY_MODE',"CARD"),//allowed values ['CashOnDelivery', 'PayAtFawry', 'MWALLET', 'CARD' , 'VALU']
 
     #FAWATERK
-    'FAWATERK_CLIENT_ID' => env('FAWATERK_CLIENT_ID'),              // OAuth Client ID from Integration → OAuth clients
-    'FAWATERK_CLIENT_SECRET' => env('FAWATERK_CLIENT_SECRET'),        // OAuth Client secret
-    'FAWATERK_API_KEY' => env('FAWATERK_API_KEY'),                    // Legacy API key (fallback if OAuth not used)
+    'FAWATERK_API_KEY' => env('FAWATERK_API_KEY'),                    // API Key from dashboard → Integration → Get API Key
     'FAWATERK_BASE_URL' => env('FAWATERK_BASE_URL', 'https://staging.fawaterk.com'),
     'FAWATERK_MODE' => env('FAWATERK_MODE', 'test'), // test or live
     'FAWATERK_CURRENCY' => env('FAWATERK_CURRENCY', 'EGP'),
-    'FAWATERK_PAYMENT_METHOD_ID' => env('FAWATERK_PAYMENT_METHOD_ID', 2), // 2 = Visa-Mastercard
-    'FAWATERK_WEBHOOK_SECRET' => env('FAWATERK_WEBHOOK_SECRET'),      // HASH API key used to verify webhook hashKey and generate iframe hashKey
-    'FAWATERK_PROVIDER_KEY' => env('FAWATERK_PROVIDER_KEY'),          // Provider Key from Integration → Fawaterk (used for iframe)
+    'FAWATERK_PROVIDER_KEY' => env('FAWATERK_PROVIDER_KEY'),          // Provider Key from dashboard → Integration → Fawaterk (required for iframe)
     'FAWATERK_CHECKOUT_MODE' => env('FAWATERK_CHECKOUT_MODE', 'redirect'), // redirect or iframe
     'FAWATERK_IFRAME_JS_URL' => env('FAWATERK_IFRAME_JS_URL', 'https://app.fawaterk.com/fawaterkPlugin/fawaterkPlugin.min.js'),
     'FAWATERK_IFRAME_LISTING' => env('FAWATERK_IFRAME_LISTING', 'horizontal'), // horizontal or vertical
-    'FAWATERK_IFRAME_REDIRECT_OUT' => env('FAWATERK_IFRAME_REDIRECT_OUT', true), // redirect out of iframe after payment
-    'FAWATERK_OAUTH_SCOPE' => env('FAWATERK_OAUTH_SCOPE', ''), // OAuth scope if required by the client
 
     #PayPal
     'PAYPAL_CLIENT_ID' => env('PAYPAL_CLIENT_ID'),

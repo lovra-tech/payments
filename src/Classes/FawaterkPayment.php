@@ -3,7 +3,6 @@
 namespace Dpsoft\Payments\Classes;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Dpsoft\Payments\Interfaces\PaymentInterface;
 use Dpsoft\Payments\Classes\BaseController;
@@ -11,38 +10,26 @@ use Dpsoft\Payments\Classes\BaseController;
 class FawaterkPayment extends BaseController implements PaymentInterface
 {
     public $fawaterk_api_key;
-    public $fawaterk_client_id;
-    public $fawaterk_client_secret;
     public $fawaterk_base_url;
     public $fawaterk_mode;
     public $fawaterk_currency;
-    public $fawaterk_payment_method_id;
-    public $fawaterk_webhook_secret;
     public $fawaterk_provider_key;
     public $fawaterk_checkout_mode;
     public $fawaterk_iframe_js_url;
     public $fawaterk_iframe_listing;
-    public $fawaterk_iframe_redirect_out;
-    public $fawaterk_oauth_scope;
     public $verify_route_name;
     public $app_name;
 
     public function __construct()
     {
         $this->fawaterk_api_key = config('dpsoft-payments.FAWATERK_API_KEY');
-        $this->fawaterk_client_id = config('dpsoft-payments.FAWATERK_CLIENT_ID');
-        $this->fawaterk_client_secret = config('dpsoft-payments.FAWATERK_CLIENT_SECRET');
         $this->fawaterk_mode = config('dpsoft-payments.FAWATERK_MODE', 'test');
         $this->fawaterk_base_url = config('dpsoft-payments.FAWATERK_BASE_URL') ?: $this->getDefaultBaseUrl();
         $this->fawaterk_currency = config('dpsoft-payments.FAWATERK_CURRENCY', 'EGP');
-        $this->fawaterk_payment_method_id = config('dpsoft-payments.FAWATERK_PAYMENT_METHOD_ID', 2);
-        $this->fawaterk_webhook_secret = config('dpsoft-payments.FAWATERK_WEBHOOK_SECRET');
         $this->fawaterk_provider_key = config('dpsoft-payments.FAWATERK_PROVIDER_KEY');
         $this->fawaterk_checkout_mode = strtolower(config('dpsoft-payments.FAWATERK_CHECKOUT_MODE', 'redirect'));
         $this->fawaterk_iframe_js_url = config('dpsoft-payments.FAWATERK_IFRAME_JS_URL', 'https://app.fawaterk.com/fawaterkPlugin/fawaterkPlugin.min.js');
         $this->fawaterk_iframe_listing = config('dpsoft-payments.FAWATERK_IFRAME_LISTING', 'horizontal');
-        $this->fawaterk_iframe_redirect_out = filter_var(config('dpsoft-payments.FAWATERK_IFRAME_REDIRECT_OUT', true), FILTER_VALIDATE_BOOLEAN);
-        $this->fawaterk_oauth_scope = config('dpsoft-payments.FAWATERK_OAUTH_SCOPE', '');
         $this->verify_route_name = config('dpsoft-payments.VERIFY_ROUTE_NAME');
         $this->app_name = config('dpsoft-payments.APP_NAME');
     }
@@ -52,56 +39,14 @@ class FawaterkPayment extends BaseController implements PaymentInterface
         return $this->fawaterk_mode === 'live' ? 'https://app.fawaterk.com' : 'https://staging.fawaterk.com';
     }
 
-    /**
-     * Obtain a Fawaterk access token via OAuth 2.0 client credentials,
-     * or fall back to the legacy API key if configured.
-     *
-     * @return string
-     * @throws \RuntimeException
-     */
-    private function getAccessToken(): string
-    {
-        if (!empty($this->fawaterk_api_key)) {
-            return $this->fawaterk_api_key;
-        }
-
-        if (empty($this->fawaterk_client_id) || empty($this->fawaterk_client_secret)) {
-            throw new \RuntimeException('Fawaterk credentials are not configured. Set FAWATERK_CLIENT_ID and FAWATERK_CLIENT_SECRET (or FAWATERK_API_KEY as legacy fallback).');
-        }
-
-        $cacheKey = 'fawaterk_access_token_' . md5($this->fawaterk_client_id . $this->fawaterk_base_url);
-        $cached = Cache::get($cacheKey);
-        if ($cached) {
-            return $cached;
-        }
-
-        $payload = ['grant_type' => 'client_credentials'];
-        if (!empty($this->fawaterk_oauth_scope)) {
-            $payload['scope'] = $this->fawaterk_oauth_scope;
-        }
-
-        $response = Http::withBasicAuth($this->fawaterk_client_id, $this->fawaterk_client_secret)
-            ->asForm()
-            ->acceptJson()
-            ->post($this->fawaterk_base_url . '/oauth/token', $payload);
-
-        $data = $response->json();
-        if (!$response->successful() || empty($data['access_token'])) {
-            $error = $data['error'] ?? 'unknown';
-            $description = $data['error_description'] ?? $data['message'] ?? $response->body();
-            throw new \RuntimeException("Failed to obtain Fawaterk access token: [{$error}] {$description}");
-        }
-
-        $expiresIn = max(60, ($data['expires_in'] ?? 3600) - 60);
-        Cache::put($cacheKey, $data['access_token'], now()->addSeconds($expiresIn));
-
-        return $data['access_token'];
-    }
-
     private function getAuthHeaders(): array
     {
+        if (empty($this->fawaterk_api_key)) {
+            throw new \RuntimeException('Fawaterk API key is not configured. Set FAWATERK_API_KEY in your .env (dashboard → Integration → Get API Key).');
+        }
+
         return [
-            'Authorization' => 'Bearer ' . $this->getAccessToken(),
+            'Authorization' => 'Bearer ' . $this->fawaterk_api_key,
             'Content-Type' => 'application/json',
         ];
     }
@@ -212,10 +157,10 @@ class FawaterkPayment extends BaseController implements PaymentInterface
 
     private function payWithIframe(): array
     {
-        if (empty($this->fawaterk_webhook_secret) || empty($this->fawaterk_provider_key)) {
+        if (empty($this->fawaterk_api_key) || empty($this->fawaterk_provider_key)) {
             return [
                 'payment_id' => null,
-                'html' => '<p>Fawaterk iframe requires FAWATERK_WEBHOOK_SECRET (HASH API key) and FAWATERK_PROVIDER_KEY.</p>',
+                'html' => '<p>Fawaterk iframe requires FAWATERK_API_KEY and FAWATERK_PROVIDER_KEY.</p>',
                 'redirect_url' => '',
                 'success' => false,
                 'message' => __('dpsoft::messages.PAYMENT_FAILED'),
@@ -232,7 +177,6 @@ class FawaterkPayment extends BaseController implements PaymentInterface
             'hashKey' => $hashKey,
             'style' => ['listing' => $this->fawaterk_iframe_listing],
             'version' => '0',
-            'redirectOutIframe' => $this->fawaterk_iframe_redirect_out,
             'requestBody' => $requestBody,
         ];
 
@@ -271,7 +215,7 @@ HTML;
     private function generateIframeHashKey(string $domain): string
     {
         $queryParam = "Domain={$domain}&ProviderKey={$this->fawaterk_provider_key}";
-        return hash_hmac('sha256', $queryParam, $this->fawaterk_webhook_secret, false);
+        return hash_hmac('sha256', $queryParam, $this->fawaterk_api_key, false);
     }
 
     /**
@@ -317,8 +261,8 @@ HTML;
 
             $invoiceData = $responseData['data'] ?? [];
 
-            if (!empty($this->fawaterk_webhook_secret) && $request->has('hashKey')) {
-                $expectedHash = $this->generateHashKey($request->all(), $invoiceData);
+            if ($request->has('hashKey')) {
+                $expectedHash = $this->generateWebhookHashKey($request->all(), $invoiceData);
                 if (!hash_equals($expectedHash, $request->input('hashKey'))) {
                     return [
                         'success' => false,
@@ -359,13 +303,13 @@ HTML;
         }
     }
 
-    private function generateHashKey(array $data, array $invoiceData): string
+    private function generateWebhookHashKey(array $data, array $invoiceData): string
     {
         $invoiceId = $data['invoice_id'] ?? $data['invoiceId'] ?? $invoiceData['invoice_id'] ?? '';
         $invoiceKey = $data['invoice_key'] ?? $data['invoiceKey'] ?? $invoiceData['invoice_key'] ?? '';
         $paymentMethod = $data['payment_method'] ?? $data['paymentMethod'] ?? $invoiceData['payment_method'] ?? '';
         $queryParam = "InvoiceId={$invoiceId}&InvoiceKey={$invoiceKey}&PaymentMethod={$paymentMethod}";
-        return hash_hmac('sha256', $queryParam, $this->fawaterk_webhook_secret, false);
+        return hash_hmac('sha256', $queryParam, $this->fawaterk_api_key, false);
     }
 
     private function formatAmount($amount, string $currency): string
