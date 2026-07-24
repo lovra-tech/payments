@@ -38,14 +38,16 @@ return [
     'FAWRY_DISPLAY_MODE' => env('FAWRY_DISPLAY_MODE',"POPUP"),//required allowed values [POPUP, INSIDE_PAGE, SIDE_PAGE , SEPARATED]
     'FAWRY_PAY_MODE'=>env('FAWRY_PAY_MODE',"CARD"),//allowed values ['CashOnDelivery', 'PayAtFawry', 'MWALLET', 'CARD' , 'VALU']
 
-    #FAWATERK
-    'FAWATERK_API_KEY' => env('FAWATERK_API_KEY'),                    // API Key from dashboard → Integration → Get API Key
-    'FAWATERK_BASE_URL' => env('FAWATERK_BASE_URL'), // auto: test→staging.fawaterk.com, live→app.fawaterk.com
-    'FAWATERK_MODE' => env('FAWATERK_MODE', 'test'), // test or live
+    #FAWATERK (API v3)
+    'FAWATERK_CLIENT_ID' => env('FAWATERK_CLIENT_ID'),              // OAuth Client ID from dashboard → Integrations → OAuth client credentials
+    'FAWATERK_CLIENT_SECRET' => env('FAWATERK_CLIENT_SECRET'),      // OAuth Client Secret
+    'FAWATERK_API_KEY' => env('FAWATERK_API_KEY'),                  // Vendor API Key from dashboard → Integrations → Get API Key (used for hash signing only)
+    'FAWATERK_BASE_URL' => env('FAWATERK_BASE_URL'),                // auto: test→staging.fawaterk.com, live→app.fawaterk.com
+    'FAWATERK_MODE' => env('FAWATERK_MODE', 'test'),                // test or live
     'FAWATERK_CURRENCY' => env('FAWATERK_CURRENCY', 'EGP'),
-    'FAWATERK_PROVIDER_KEY' => env('FAWATERK_PROVIDER_KEY'),          // Provider Key from dashboard → Integration → Fawaterk (required for iframe)
+    'FAWATERK_PROVIDER_KEY' => env('FAWATERK_PROVIDER_KEY'),        // Provider Key from dashboard → Integrations → Fawaterk (required for iframe)
     'FAWATERK_CHECKOUT_MODE' => env('FAWATERK_CHECKOUT_MODE', 'redirect'), // redirect or iframe
-    'FAWATERK_IFRAME_JS_URL' => env('FAWATERK_IFRAME_JS_URL', 'https://app.fawaterk.com/fawaterkPlugin/fawaterkPlugin.min.js'),
+    'FAWATERK_IFRAME_JS_URL' => env('FAWATERK_IFRAME_JS_URL', 'https://app.fawaterk.com/fawaterkPlugin/fawaterkPlugin.js'),
     'FAWATERK_IFRAME_LISTING' => env('FAWATERK_IFRAME_LISTING', 'horizontal'), // horizontal or vertical
 
     #PayPal

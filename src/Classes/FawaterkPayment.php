@@ -3,6 +3,7 @@
 namespace Dpsoft\Payments\Classes;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Dpsoft\Payments\Interfaces\PaymentInterface;
 use Dpsoft\Payments\Classes\BaseController;
@@ -10,6 +11,8 @@ use Dpsoft\Payments\Classes\BaseController;
 class FawaterkPayment extends BaseController implements PaymentInterface
 {
     public $fawaterk_api_key;
+    public $fawaterk_client_id;
+    public $fawaterk_client_secret;
     public $fawaterk_base_url;
     public $fawaterk_mode;
     public $fawaterk_currency;
@@ -23,12 +26,14 @@ class FawaterkPayment extends BaseController implements PaymentInterface
     public function __construct()
     {
         $this->fawaterk_api_key = config('dpsoft-payments.FAWATERK_API_KEY');
+        $this->fawaterk_client_id = config('dpsoft-payments.FAWATERK_CLIENT_ID');
+        $this->fawaterk_client_secret = config('dpsoft-payments.FAWATERK_CLIENT_SECRET');
         $this->fawaterk_mode = config('dpsoft-payments.FAWATERK_MODE', 'test');
         $this->fawaterk_base_url = config('dpsoft-payments.FAWATERK_BASE_URL') ?: $this->getDefaultBaseUrl();
         $this->fawaterk_currency = config('dpsoft-payments.FAWATERK_CURRENCY', 'EGP');
         $this->fawaterk_provider_key = config('dpsoft-payments.FAWATERK_PROVIDER_KEY');
         $this->fawaterk_checkout_mode = strtolower(config('dpsoft-payments.FAWATERK_CHECKOUT_MODE', 'redirect'));
-        $this->fawaterk_iframe_js_url = config('dpsoft-payments.FAWATERK_IFRAME_JS_URL', 'https://app.fawaterk.com/fawaterkPlugin/fawaterkPlugin.min.js');
+        $this->fawaterk_iframe_js_url = config('dpsoft-payments.FAWATERK_IFRAME_JS_URL', 'https://app.fawaterk.com/fawaterkPlugin/fawaterkPlugin.js');
         $this->fawaterk_iframe_listing = config('dpsoft-payments.FAWATERK_IFRAME_LISTING', 'horizontal');
         $this->verify_route_name = config('dpsoft-payments.VERIFY_ROUTE_NAME');
         $this->app_name = config('dpsoft-payments.APP_NAME');
@@ -39,14 +44,41 @@ class FawaterkPayment extends BaseController implements PaymentInterface
         return $this->fawaterk_mode === 'live' ? 'https://app.fawaterk.com' : 'https://staging.fawaterk.com';
     }
 
-    private function getAuthHeaders(): array
+    private function getAccessToken(): string
     {
-        if (empty($this->fawaterk_api_key)) {
-            throw new \RuntimeException('Fawaterk API key is not configured. Set FAWATERK_API_KEY in your .env (dashboard → Integration → Get API Key).');
+        if (empty($this->fawaterk_client_id) || empty($this->fawaterk_client_secret)) {
+            throw new \RuntimeException('Fawaterk OAuth credentials are not configured. Set FAWATERK_CLIENT_ID and FAWATERK_CLIENT_SECRET in your .env (dashboard → Integrations → OAuth client credentials).');
         }
 
+        $cacheKey = 'fawaterk_access_token_' . md5($this->fawaterk_client_id . $this->fawaterk_base_url);
+        $cached = Cache::get($cacheKey);
+        if ($cached) {
+            return $cached;
+        }
+
+        $response = Http::post($this->fawaterk_base_url . '/oauth/token', [
+            'grant_type' => 'client_credentials',
+            'client_id' => $this->fawaterk_client_id,
+            'client_secret' => $this->fawaterk_client_secret,
+        ]);
+
+        $data = $response->json();
+        if (!$response->successful() || empty($data['access_token'])) {
+            $error = $data['error'] ?? 'unknown';
+            $description = $data['error_description'] ?? $data['message'] ?? $response->body();
+            throw new \RuntimeException("Failed to obtain Fawaterk access token: [{$error}] {$description}");
+        }
+
+        $expiresIn = max(60, ($data['expires_in'] ?? 3600) - 60);
+        Cache::put($cacheKey, $data['access_token'], now()->addSeconds($expiresIn));
+
+        return $data['access_token'];
+    }
+
+    private function getAuthHeaders(): array
+    {
         return [
-            'Authorization' => 'Bearer ' . $this->fawaterk_api_key,
+            'Authorization' => 'Bearer ' . $this->getAccessToken(),
             'Content-Type' => 'application/json',
         ];
     }
@@ -83,7 +115,7 @@ class FawaterkPayment extends BaseController implements PaymentInterface
         $verifyUrl = route($this->verify_route_name, ['gateway' => 'fawaterk']);
 
         return [
-            'cartTotal' => $this->formatAmount($this->amount, $this->currency),
+            'cartTotal' => (float) $this->formatAmount($this->amount, $this->currency),
             'currency' => $this->currency,
             'customer' => [
                 'first_name' => $this->user_first_name,
@@ -95,7 +127,7 @@ class FawaterkPayment extends BaseController implements PaymentInterface
             'cartItems' => [
                 [
                     'name' => 'Payment - ' . ($this->app_name ?? 'Service'),
-                    'price' => $this->formatAmount($this->amount, $this->currency),
+                    'price' => (float) $this->formatAmount($this->amount, $this->currency),
                     'quantity' => 1,
                 ],
             ],
@@ -103,23 +135,25 @@ class FawaterkPayment extends BaseController implements PaymentInterface
                 'successUrl' => $verifyUrl . '?status=success',
                 'failUrl' => $verifyUrl . '?status=fail',
                 'pendingUrl' => $verifyUrl . '?status=pending',
+                'webhookUrl' => $verifyUrl . '_json',
             ],
-            'payLoad' => [
+            'pay_load' => [
                 'reference' => $localReference,
                 'amount' => $this->amount,
                 'currency' => $this->currency,
             ],
-            'invoice_number' => $localReference,
+            'tr_number' => $localReference,
         ];
     }
 
     private function payWithRedirect(): array
     {
         $payload = $this->buildPaymentRequestBody();
-        $localReference = $payload['invoice_number'];
+        $localReference = $payload['tr_number'];
 
         try {
-            $response = Http::withHeaders($this->getAuthHeaders())->post($this->fawaterk_base_url . '/api/v2/createInvoiceLink', $payload);
+            $response = Http::withHeaders($this->getAuthHeaders())
+                ->post($this->fawaterk_base_url . '/api/v3/createTransaction', $payload);
 
             $responseData = $response->json();
 
@@ -139,7 +173,7 @@ class FawaterkPayment extends BaseController implements PaymentInterface
             }
 
             return [
-                'payment_id' => $responseData['data']['invoiceId'] ?? $responseData['data']['invoiceKey'] ?? $localReference,
+                'payment_id' => $responseData['data']['intent_key'] ?? $localReference,
                 'redirect_url' => $responseData['data']['url'],
                 'html' => '',
             ];
@@ -176,7 +210,6 @@ class FawaterkPayment extends BaseController implements PaymentInterface
             'envType' => $this->fawaterk_mode === 'live' ? 'live' : 'test',
             'hashKey' => $hashKey,
             'style' => ['listing' => $this->fawaterk_iframe_listing],
-            'version' => '0',
             'requestBody' => $requestBody,
         ];
 
@@ -188,13 +221,13 @@ class FawaterkPayment extends BaseController implements PaymentInterface
 <script>
 (function() {
     var pluginConfig = {$pluginConfigJson};
-    fawaterkCheckout(pluginConfig);
+    fawaterkCheckoutV2(pluginConfig);
 })();
 </script>
 HTML;
 
         return [
-            'payment_id' => $requestBody['invoice_number'],
+            'payment_id' => $requestBody['tr_number'],
             'html' => $html,
             'redirect_url' => '',
         ];
@@ -224,90 +257,115 @@ HTML;
      */
     public function verify(Request $request): array
     {
-        $invoiceId = $request->input('invoice_id') ?? $request->input('invoiceId') ?? $request->input('id');
-        $status = $request->input('status') ?? 'success';
+        $intentKey = $request->input('intent_key')
+            ?? $request->input('transaction_key')
+            ?? $request->input('invoice_key')
+            ?? $request->input('invoiceKey');
+        $status = $request->input('status') ?? $request->input('invoice_status') ?? 'success';
 
-        if (!$invoiceId) {
+        if (!$intentKey) {
             return [
                 'success' => false,
                 'payment_id' => null,
-                'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Missing invoice ID',
+                'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Missing transaction key',
                 'process_data' => $request->all(),
             ];
         }
 
-        if (in_array(strtolower($status), ['fail', 'failed', 'pending', 'cancel', 'cancelled'])) {
+        if (in_array(strtolower($status), ['fail', 'failed', 'cancel', 'cancelled', 'expired'])) {
             return [
                 'success' => false,
-                'payment_id' => $invoiceId,
+                'payment_id' => $intentKey,
                 'message' => __('dpsoft::messages.PAYMENT_FAILED'),
                 'process_data' => $request->all(),
             ];
         }
 
         try {
-            $response = Http::withHeaders($this->getAuthHeaders())->get($this->fawaterk_base_url . '/api/v2/getInvoiceData/' . $invoiceId);
+            $response = Http::withHeaders($this->getAuthHeaders())
+                ->post($this->fawaterk_base_url . '/api/v3/getTransactionData', [
+                    'intent_key' => $intentKey,
+                ]);
 
             $responseData = $response->json();
 
             if (!$response->successful() || ($responseData['status'] ?? '') !== 'success') {
                 return [
                     'success' => false,
-                    'payment_id' => $invoiceId,
-                    'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Could not verify invoice',
+                    'payment_id' => $intentKey,
+                    'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Could not verify transaction',
                     'process_data' => $responseData,
                 ];
             }
 
-            $invoiceData = $responseData['data'] ?? [];
+            $transactionData = $responseData['data'] ?? [];
 
-            if ($request->has('hashKey')) {
-                $expectedHash = $this->generateWebhookHashKey($request->all(), $invoiceData);
+            if ($request->has('transactionHashKey')) {
+                $expectedHash = $this->generateTransactionHashKey($request->all());
+                if (!hash_equals($expectedHash, $request->input('transactionHashKey'))) {
+                    return [
+                        'success' => false,
+                        'payment_id' => $intentKey,
+                        'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Invalid webhook hash',
+                        'process_data' => $request->all(),
+                    ];
+                }
+            } elseif ($request->has('hashKey')) {
+                $expectedHash = $this->generateLegacyHashKey($request->all(), $transactionData);
                 if (!hash_equals($expectedHash, $request->input('hashKey'))) {
                     return [
                         'success' => false,
-                        'payment_id' => $invoiceId,
+                        'payment_id' => $intentKey,
                         'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': Invalid webhook hash',
                         'process_data' => $request->all(),
                     ];
                 }
             }
 
-            $isPaid = (int) ($invoiceData['paid'] ?? 0) === 1;
-            $expectedTotal = (float) ($request->input('total') ?? ($invoiceData['pay_load']['amount'] ?? $this->amount));
-            $apiTotal = (float) ($invoiceData['total'] ?? 0);
-            $apiCurrency = $invoiceData['currency'] ?? '';
+            $isPaid = (int) ($transactionData['paid'] ?? 0) === 1;
+            $apiTotal = (float) ($transactionData['total'] ?? 0);
+            $apiCurrency = $transactionData['currency'] ?? '';
+            $expectedTotal = (float) $this->amount;
 
-            if ($isPaid && $apiTotal === $expectedTotal && strtoupper($apiCurrency) === strtoupper($this->currency ?? '')) {
+            if ($isPaid && $apiTotal === $expectedTotal) {
                 return [
                     'success' => true,
-                    'payment_id' => $invoiceId,
+                    'payment_id' => $intentKey,
                     'message' => __('dpsoft::messages.PAYMENT_DONE'),
-                    'process_data' => $invoiceData,
+                    'process_data' => $transactionData,
                 ];
             }
 
             return [
                 'success' => false,
-                'payment_id' => $invoiceId,
+                'payment_id' => $intentKey,
                 'message' => __('dpsoft::messages.PAYMENT_FAILED'),
-                'process_data' => $invoiceData,
+                'process_data' => $transactionData,
             ];
         } catch (\Exception $e) {
             return [
                 'success' => false,
-                'payment_id' => $invoiceId,
+                'payment_id' => $intentKey,
                 'message' => __('dpsoft::messages.PAYMENT_FAILED') . ': ' . $e->getMessage(),
                 'process_data' => ['error' => $e->getMessage()],
             ];
         }
     }
 
-    private function generateWebhookHashKey(array $data, array $invoiceData): string
+    private function generateTransactionHashKey(array $data): string
     {
-        $invoiceId = $data['invoice_id'] ?? $data['invoiceId'] ?? $invoiceData['invoice_id'] ?? '';
-        $invoiceKey = $data['invoice_key'] ?? $data['invoiceKey'] ?? $invoiceData['invoice_key'] ?? '';
-        $paymentMethod = $data['payment_method'] ?? $data['paymentMethod'] ?? $invoiceData['payment_method'] ?? '';
+        $transactionId = $data['transaction_id'] ?? '';
+        $transactionKey = $data['transaction_key'] ?? '';
+        $paymentMethod = $data['payment_method'] ?? '';
+        $queryParam = "TransactionId={$transactionId}&TransactionKey={$transactionKey}&PaymentMethod={$paymentMethod}";
+        return hash_hmac('sha256', $queryParam, $this->fawaterk_api_key, false);
+    }
+
+    private function generateLegacyHashKey(array $data, array $transactionData): string
+    {
+        $invoiceId = $data['invoice_id'] ?? $data['invoiceId'] ?? $transactionData['invoice_id'] ?? '';
+        $invoiceKey = $data['invoice_key'] ?? $data['invoiceKey'] ?? $transactionData['invoice_key'] ?? '';
+        $paymentMethod = $data['payment_method'] ?? $data['paymentMethod'] ?? $transactionData['payment_method'] ?? '';
         $queryParam = "InvoiceId={$invoiceId}&InvoiceKey={$invoiceKey}&PaymentMethod={$paymentMethod}";
         return hash_hmac('sha256', $queryParam, $this->fawaterk_api_key, false);
     }
