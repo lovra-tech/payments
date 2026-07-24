@@ -4,34 +4,34 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](https://choosealicense.com/licenses/mit/)
 [![Packagist](https://img.shields.io/badge/Composer-dp--soft--co/payments-blue)](https://packagist.org/packages/dp-soft-co/payments)
 
-Payment Helper for Laravel — supports PayPal, Paymob, Kashier, Fawry, HyperPay, Thawani, Tap, Opay, Paytabs, Binance, PerfectMoney, NowPayments, Payeer, Telr, Clickpay, MyFatoorah, Stripe, and E-Wallets (Vodafone Cash, Orange Money, Meza Wallet, Etisalat Cash).
+A Laravel package for integrating multiple payment gateways with a unified API. Supports 19+ gateways including PayPal, Paymob, Kashier, Fawry, Fawaterk, HyperPay, Thawani, Tap, Opay, Paytabs, Binance, PerfectMoney, NowPayments, Payeer, Telr, Clickpay, MyFatoorah, Stripe, and E-Wallets.
 
 ![payment-gateways.jpg](https://github.com/dp-soft-co/payments/blob/master/payment-gateways.jpg?raw=true&v=6)
 
-> **Forked from [nafezly/payments](https://github.com/nafezly/payments)** with Kashier Payment Sessions API fix and improvements.
+## Supported Gateways
 
-
-## Supported gateways
-
-- [PayPal](https://paypal.com/)
-- [PayMob](https://paymob.com/)
-- [WeAccept](https://paymob.com/)
-- [Kashier](https://kashier.io/)
-- [Fawry](https://fawry.com/)
-- [HyperPay](https://www.hyperpay.com/)
-- [Thawani](https://thawani.om/)
-- [Tap](https://www.tap.company/)
-- [Opay](https://www.opaycheckout.com/)
-- [Paytabs](https://site.paytabs.com/)
-- [Binance](https://www.binance.com/en)
-- [PerfectMoney](https://PerfectMoney.com/)
-- [NowPayments](https://NowPayments.io/)
-- [Payeer](https://payeer.com)
-- [Telr](https://telr.com)
-- [Clickpay](https://clickpay.com.sa/)
-- [MyFatoorah](https://myfatoorah.com/)
-- [Stripe](https://stripe.com/)
-- [E Wallets (Vodafone Cash - Orange Money - Meza Wallet - Etisalat Cash)](https://paymob.com/)
+| Gateway | Key | Modes | Notes |
+| --- | --- | --- | --- |
+| [PayPal](https://paypal.com/) | `paypal` | Sandbox / Live | REST API v2 with redirect & button checkout |
+| [PayPal Buttons](https://paypal.com/) | `paypal_button` | Sandbox / Live | JS SDK button integration |
+| [PayMob](https://paymob.com/) | `paymob` | Test / Live | Card payments with redirect & pixel checkout |
+| [PayMob Wallets](https://paymob.com/) | `paymob_wallet` | Test / Live | Vodafone Cash, Orange Money, Meza Wallet, Etisalat Cash, We Cash |
+| [Kashier](https://kashier.io/) | `kashier` | Test / Live | Payment Sessions API with iframe |
+| [Fawry](https://fawry.com/) | `fawry` | Test / Live | Popup / inside page / side page |
+| [Fawaterk](https://fawaterk.com/) | `fawaterk` | Test / Live | API v3 — OAuth + hosted checkout & iframe |
+| [HyperPay](https://www.hyperpay.com/) | `hyperpay` | Test / Live | Credit, MADA, Apple Pay |
+| [Thawani](https://thawani.om/) | `thawani` | Test / Live | Oman-based gateway |
+| [Tap](https://www.tap.company/) | `tap` | Test / Live | Multi-currency |
+| [Opay](https://www.opaycheckout.com/) | `opay` | Test / Live | Egypt & Nigeria |
+| [Paytabs](https://site.paytabs.com/) | `paytabs` | Test / Live | Multi-region |
+| [Binance Pay](https://www.binance.com/en) | `binance` | Live | Crypto payments |
+| [PerfectMoney](https://perfectmoney.com/) | `perfectmoney` | Live | SCI form-based |
+| [NowPayments](https://nowpayments.io/) | `nowpayments` | Live | Crypto invoices |
+| [Payeer](https://payeer.com/) | `payeer` | Live | Multi-currency e-wallet |
+| [Telr](https://telr.com/) | `telr` | Test / Live | UAE-based gateway |
+| [Clickpay](https://clickpay.com.sa/) | `clickpay` | Test / Live | Saudi-based |
+| [MyFatoorah](https://myfatoorah.com/) | `myfatoorah` | Test / Live | Multi-country (EG, SA, AE, QA, KW) |
+| [Stripe](https://stripe.com/) | `stripe` | Test / Live | Checkout Sessions |
 
 ## Installation
 
@@ -41,58 +41,208 @@ composer require dp-soft-co/payments
 
 ## Publish Vendor Files
 
-```jsx
+```bash
 php artisan vendor:publish --tag="dpsoft-payments-config"
 php artisan vendor:publish --tag="dpsoft-payments-lang"
 ```
 
-### dpsoft-payments.php file
+## Configuration
 
-```php
-<?php
-return [
+All gateway settings are driven by environment variables. After publishing, edit `config/dpsoft-payments.php` and add the keys you need to your `.env`.
 
-    #PAYMOB
-    'PAYMOB_SECRET_KEY' => env('PAYMOB_SECRET_KEY'),
-    'PAYMOB_PUBLIC_KEY' => env('PAYMOB_PUBLIC_KEY'),
-    'PAYMOB_BASE_URL' => env('PAYMOB_BASE_URL', 'https://accept.paymob.com'),
-    'PAYMOB_INTEGRATION_ID' => env('PAYMOB_INTEGRATION_ID'),
-    'PAYMOB_HMAC' => env('PAYMOB_HMAC'),
-    'PAYMOB_CURRENCY'=> env('PAYMOB_CURRENCY',"EGP"),
-    'PAYMOB_NOTIFICATION_URL' => env('PAYMOB_NOTIFICATION_URL'),
-    'PAYMOB_REDIRECTION_URL' => env('PAYMOB_REDIRECTION_URL'),
+### PayMob
 
+```env
+PAYMOB_BASE_URL=https://accept.paymob.com
+PAYMOB_PUBLIC_KEY=your_public_key
+PAYMOB_SECRET_KEY=your_secret_key
+PAYMOB_HMAC=your_hmac_secret
+PAYMOB_INTEGRATION_ID=your_integration_id
+PAYMOB_CURRENCY=EGP
+PAYMOB_NOTIFICATION_URL=https://yoursite.com/payment/verify/paymob
+PAYMOB_CHECKOUT_MODE=redirect          # redirect or pixel
+PAYMOB_PIXEL_PAYMENT_METHODS=card      # card, google-pay, apple-pay
+PAYMOB_WALLET_INTEGRATION_ID=wallet_integration_id
+```
 
-    #HYPERPAY
-    'HYPERPAY_BASE_URL' => env('HYPERPAY_BASE_URL', "https://eu-test.oppwa.com"),
-    'HYPERPAY_URL' => env('HYPERPAY_URL', env('HYPERPAY_BASE_URL') . "/v1/checkouts"),
-    'HYPERPAY_TOKEN' => env('HYPERPAY_TOKEN'),
-    'HYPERPAY_CREDIT_ID' => env('HYPERPAY_CREDIT_ID'),
-    'HYPERPAY_MADA_ID' => env('HYPERPAY_MADA_ID'),
-    'HYPERPAY_APPLE_ID' => env('HYPERPAY_APPLE_ID'),
-    'HYPERPAY_CURRENCY' => env('HYPERPAY_CURRENCY', "SAR"),
+### Fawaterk (API v3)
 
+Fawaterk v3 uses **OAuth client credentials** for API calls and **Vendor API Key** for hash signing (iframe & webhooks).
 
-    #KASHIER
-    'KASHIER_ACCOUNT_KEY' => env('KASHIER_ACCOUNT_KEY'),
-    'KASHIER_IFRAME_KEY' => env('KASHIER_IFRAME_KEY'),
-    'KASHIER_TOKEN' => env('KASHIER_TOKEN'),
-    'KASHIER_URL' => env('KASHIER_URL', "https://checkout.kashier.io"),
-    'KASHIER_MODE' => env('KASHIER_MODE', "test"), //live or test
-    'KASHIER_CURRENCY'=>env('KASHIER_CURRENCY',"EGP"),
-    'KASHIER_WEBHOOK_URL'=>env('KASHIER_WEBHOOK_URL'),
+```env
+# OAuth — dashboard → Integrations → OAuth client credentials
+FAWATERK_CLIENT_ID=9d4e2c1a-b3f5-4e8a-9c1d-2a3b4c5d6e7f
+FAWATERK_CLIENT_SECRET=your_client_secret
 
+# Vendor API Key — dashboard → Integrations → Get API Key (for hash signing only)
+FAWATERK_API_KEY=d83a5d07aaeb8442dcbe259e6dae80a3f2e21a3a581e1a5acd
 
-    #STRIPE
-    'STRIPE_SECRET_KEY' => env('STRIPE_SECRET_KEY'),
-    'STRIPE_PUBLISHABLE_KEY' => env('STRIPE_PUBLISHABLE_KEY'),
-    'STRIPE_CURRENCY' => env('STRIPE_CURRENCY', 'USD'),
+# Provider Key — dashboard → Integrations → Fawaterk (required for iframe)
+FAWATERK_PROVIDER_KEY=FAWATERAK_29503
 
+# Environment
+FAWATERK_MODE=test                     # test or live (auto-resolves base URL)
+# FAWATERK_BASE_URL=https://staging.fawaterk.com  # optional, auto from mode
 
-    'VERIFY_ROUTE_NAME' => "verify-payment",
-    'APP_NAME'=>env('APP_NAME'),
-    //and more config for another payment gateways
-];
+# Checkout
+FAWATERK_CHECKOUT_MODE=redirect        # redirect or iframe
+FAWATERK_CURRENCY=EGP
+FAWATERK_IFRAME_LISTING=horizontal      # horizontal or vertical
+```
+
+**Endpoints used:**
+- `POST /api/v3/createTransaction` — create payment (OAuth Bearer token)
+- `POST /api/v3/getTransactionData` — verify payment (OAuth Bearer token)
+- `POST /oauth/token` — obtain access token (client credentials grant)
+
+**Webhook hash verification:**
+- Paid webhook: `transactionHashKey` = `HMAC-SHA256("TransactionId={id}&TransactionKey={key}&PaymentMethod={method}", vendor_api_key)`
+- Failed webhook: `hashKey` = same formula as above
+- Cancel webhook: `hashKey` = `HMAC-SHA256("referenceId={refId}&PaymentMethod={method}", vendor_api_key)`
+- Legacy v2 webhooks still supported via `hashKey` with `InvoiceId`/`InvoiceKey`
+
+**Iframe hash:**
+- `hashKey` = `HMAC-SHA256("Domain={your_domain}&ProviderKey={provider_key}", vendor_api_key)`
+- Uses `fawaterkCheckoutV2()` and `fawaterkPlugin.js`
+
+### Kashier
+
+```env
+KASHIER_ACCOUNT_KEY=your_account_key
+KASHIER_IFRAME_KEY=your_iframe_key
+KASHIER_TOKEN=your_api_token
+KASHIER_URL=https://checkout.kashier.io
+KASHIER_MODE=test                       # test or live
+KASHIER_CURRENCY=EGP
+KASHIER_WEBHOOK_URL=https://yoursite.com/payment/verify/kashier
+```
+
+### HyperPay
+
+```env
+HYPERPAY_BASE_URL=https://eu-test.oppwa.com
+HYPERPAY_TOKEN=your_access_token
+HYPERPAY_CREDIT_ID=your_credit_entity_id
+HYPERPAY_MADA_ID=your_mada_entity_id
+HYPERPAY_APPLE_ID=your_apple_entity_id
+HYPERPAY_CURRENCY=SAR
+```
+
+### Fawry
+
+```env
+FAWRY_URL=https://atfawry.fawrystaging.com/   # https://www.atfawry.com/ for production
+FAWRY_SECRET=your_secret
+FAWRY_MERCHANT=your_merchant_code
+FAWRY_DISPLAY_MODE=POPUP                       # POPUP, INSIDE_PAGE, SIDE_PAGE, SEPARATED
+FAWRY_PAY_MODE=CARD                            # CashOnDelivery, PayAtFawry, MWALLET, CARD, VALU
+```
+
+### PayPal
+
+```env
+PAYPAL_CLIENT_ID=your_client_id
+PAYPAL_SECRET=your_secret
+PAYPAL_CURRENCY=USD
+PAYPAL_MODE=sandbox                            # sandbox or live
+```
+
+### Stripe
+
+```env
+STRIPE_SECRET_KEY=sk_test_xxx
+STRIPE_PUBLISHABLE_KEY=pk_test_xxx
+STRIPE_CURRENCY=USD
+```
+
+### Thawani
+
+```env
+THAWANI_API_KEY=your_api_key
+THAWANI_PUBLISHABLE_KEY=your_publishable_key
+THAWANI_URL=https://uatcheckout.thawani.om/
+```
+
+### Tap
+
+```env
+TAP_SECRET_KEY=your_secret_key
+TAP_PUBLIC_KEY=your_public_key
+TAP_CURRENCY=USD
+TAP_LANG_KEY=ar
+```
+
+### Opay
+
+```env
+OPAY_SECRET_KEY=your_secret_key
+OPAY_PUBLIC_KEY=your_public_key
+OPAY_MERCHANT_ID=your_merchant_id
+OPAY_COUNTRY_CODE=EG
+OPAY_CURRENCY=EGP
+OPAY_BASE_URL=https://sandboxapi.opaycheckout.com   # https://api.opaycheckout.com for production
+```
+
+### Paytabs
+
+```env
+PAYTABS_PROFILE_ID=your_profile_id
+PAYTABS_SERVER_KEY=your_server_key
+PAYTABS_BASE_URL=https://secure-egypt.paytabs.com
+PAYTABS_CHECKOUT_LANG=AR
+PAYTABS_CURRENCY=EGP
+```
+
+### Binance Pay
+
+```env
+BINANCE_API=your_api_key
+BINANCE_SECRET=your_api_secret
+```
+
+### NowPayments
+
+```env
+NOWPAYMENTS_API_KEY=your_api_key
+```
+
+### Payeer
+
+```env
+PAYEER_MERCHANT_ID=your_merchant_id
+PAYEER_API_KEY=your_api_key
+PAYEER_ADDITIONAL_API_KEY=your_additional_api_key
+```
+
+### PerfectMoney
+
+```env
+PERFECT_MONEY_ID=UXXXXXXX
+PERFECT_MONEY_PASSPHRASE=your_passphrase
+```
+
+### Telr
+
+```env
+TELR_MERCHANT_ID=your_merchant_id
+TELR_API_KEY=your_api_key
+TELR_MODE=test                                 # test or live
+```
+
+### Clickpay
+
+```env
+CLICKPAY_SERVER_KEY=your_server_key
+CLICKPAY_PROFILE_ID=your_profile_id
+```
+
+### MyFatoorah
+
+```env
+MYFATOORAH_API_KEY=your_api_key
+MYFATOORAH_MODE=test                           # test or live
+MYFATOORAH_COUNTRY=                            # eg, sa, ae, qa or empty for global
+MYFATOORAH_CURRENCY=KWD
 ```
 
 ## How To Use
@@ -207,26 +357,37 @@ Payment gateways send POST callbacks from an iframe or external page and will no
 
 Adjust the wildcard to match your actual route path and any language prefix (e.g. `*payments/verify*`).
 
-Use the gateway class name when starting a payment, for example `Paymob`, `PaymobWallet`, `Kashier`, `Fawry`, or `MyFatoorah`.
-
-#### Gateway-specific `source` values
-
-The standard example assigns a fixed `source` value from the selected gateway. Change the values in the `match` expression to match the payment methods enabled in your merchant account.
+### Gateway-specific `source` values
 
 | Gateway | `source` values |
 | --- | --- |
-| `Kashier` | Comma-separated allowed methods, such as `card,wallet`, `card,bank_installments,wallet,fawry`, or another supported Kashier method list. If omitted, the gateway defaults to `card,wallet`. |
-| `HyperPay` | `CREDIT`, `MADA`, or `APPLE`. This is required to select the matching HyperPay entity ID and payment brand. |
+| `kashier` | Comma-separated allowed methods: `card,wallet`, `card,bank_installments,wallet,fawry`, etc. Defaults to `card,wallet`. |
+| `hyperpay` | `CREDIT`, `MADA`, or `APPLE`. Required to select the matching HyperPay entity ID and payment brand. |
 
 Most other gateways do not use `source`; passing `null` is valid.
 
-## Some Test Cards
+## Test Cards
 
-- [Thawani](https://docs.thawani.om/docs/thawani-ecommerce-api/ZG9jOjEyMTU2Mjc3-thawani-test-card)
+### Fawaterk (Staging)
+
+| Brand | Card Number | Expiry | CVV | Result |
+| --- | --- | --- | --- | --- |
+| Mastercard | `5123450000000008` | 12/26 | 100 | Success |
+| Visa | `4005 5500 0000 0001` | 12/26 | 100 | Success |
+| Mastercard | `5543474002249996` | 05/26 | 123 | Decline |
+| Visa | `4222 0000 0672 4235` | 12/26 | 123 | Decline |
+
+### Other Gateways
+
+- [PayMob](https://docs.paymob.com/docs/card-payments) — Test phone: `01010101010`, PIN & OTP: `123456`
 - [Kashier](https://developers.kashier.io/payment/testing)
-- [Paymob](https://docs.paymob.com/docs/card-payments)
 - [Fawry](https://developer.fawrystaging.com/docs/testing/testing)
+- [Thawani](https://docs.thawani.om/docs/thawani-ecommerce-api/ZG9jOjEyMTU2Mjc3-thawani-test-card)
 - [Tap](https://www.tap.company/eg/en/developers)
 - [Opay](https://doc.opaycheckout.com/end-to-end-testing)
 - [PayTabs](https://support.paytabs.com/en/support/solutions/articles/60000712315-what-are-the-test-cards-available-to-perform-payments-)
+
+## License
+
+MIT License. See [LICENSE](LICENSE) file for details.
 
