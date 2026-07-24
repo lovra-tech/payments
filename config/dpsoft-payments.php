@@ -40,7 +40,7 @@ return [
 
     #FAWATERK
     'FAWATERK_API_KEY' => env('FAWATERK_API_KEY'),                    // API Key from dashboard → Integration → Get API Key
-    'FAWATERK_BASE_URL' => env('FAWATERK_BASE_URL', 'https://staging.fawaterk.com'),
+    'FAWATERK_BASE_URL' => env('FAWATERK_BASE_URL'), // auto: test→staging.fawaterk.com, live→app.fawaterk.com
     'FAWATERK_MODE' => env('FAWATERK_MODE', 'test'), // test or live
     'FAWATERK_CURRENCY' => env('FAWATERK_CURRENCY', 'EGP'),
     'FAWATERK_PROVIDER_KEY' => env('FAWATERK_PROVIDER_KEY'),          // Provider Key from dashboard → Integration → Fawaterk (required for iframe)
