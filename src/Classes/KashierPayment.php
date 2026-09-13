@@ -52,13 +52,7 @@ class KashierPayment extends BaseController implements PaymentInterface
         $payment_id = uniqid() . rand(100000, 999999);
 
         $mid = $this->kashier_account_key;
-        $api_key = $this->kashier_iframe_key;
-        $secret_key = $this->kashier_token;
         $order_id = $payment_id;
-
-        $api_url = $this->kashier_mode === 'live'
-            ? 'https://api.kashier.io/v3/payment/sessions'
-            : 'https://test-api.kashier.io/v3/payment/sessions';
 
         $session_data = [
             'merchantId' => $mid,
@@ -94,15 +88,9 @@ class KashierPayment extends BaseController implements PaymentInterface
         ];
 
         try {
-            $response = Http::withHeaders([
-                'Authorization' => $secret_key,
-                'api-key' => $api_key,
-                'Content-Type' => 'application/json',
-            ])->post($api_url, $session_data);
+            $response_data = $this->createSession($session_data);
 
-            $response_data = $response->json();
-
-            if (!$response->successful() || !isset($response_data['sessionUrl'])) {
+            if (!isset($response_data['sessionUrl'])) {
                 return [
                     'payment_id' => $payment_id,
                     'html' => '<p>Payment session creation failed: ' . ($response_data['message'] ?? 'Unknown error') . '</p>',
@@ -127,6 +115,36 @@ class KashierPayment extends BaseController implements PaymentInterface
                 'redirect_url' => ""
             ];
         }
+    }
+
+    /**
+     * Create a Kashier v3 payment session. Accepts a full session payload so
+     * callers can enable extra features (card tokenization, agreements...)
+     * beyond the defaults built by pay().
+     *
+     * @param array $session_data
+     * @return array decoded API response
+     * @throws \Illuminate\Http\Client\RequestException on HTTP failure
+     */
+    public function createSession(array $session_data): array
+    {
+        $api_url = $this->kashier_mode === 'live'
+            ? 'https://api.kashier.io/v3/payment/sessions'
+            : 'https://test-api.kashier.io/v3/payment/sessions';
+
+        $response = Http::withHeaders([
+            'Authorization' => $this->kashier_token,
+            'api-key' => $this->kashier_iframe_key,
+            'Content-Type' => 'application/json',
+        ])->post($api_url, $session_data);
+
+        $data = $response->json() ?? [];
+
+        if (!$response->successful() || !isset($data['sessionUrl'])) {
+            $data['sessionUrl'] = $data['sessionUrl'] ?? null;
+        }
+
+        return $data;
     }
 
     /**
