@@ -34,13 +34,13 @@ class KashierPayment extends BaseController implements PaymentInterface
 
 
     /**
-     * @param $amount
-     * @param null $user_id
-     * @param null $user_first_name
-     * @param null $user_last_name
-     * @param null $user_email
-     * @param null $user_phone
-     * @param null $source
+     * @param mixed $amount
+     * @param int|string|null $user_id
+     * @param string|null $user_first_name
+     * @param string|null $user_last_name
+     * @param string|null $user_email
+     * @param string|null $user_phone
+     * @param string|null $source
      * @return string[]
      */
     public function pay($amount = null, $user_id = null, $user_first_name = null, $user_last_name = null, $user_email = null, $user_phone = null, $source = null): array
