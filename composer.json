@@ -1,5 +1,5 @@
 {
-  "name": "dp-soft-co/payments",
+  "name": "lovra-tech/payments",
   "license": "MIT",
   "description": "Payment helper for Paypal, Paymob, Kashier, Hyperpay, Fawry and more - Forked from nafezly/payments with Kashier Payment Sessions API fix",
   "keywords": [
@@ -25,8 +25,8 @@
   },
   "authors": [
     {
-      "name": "dpsoft-labs",
-      "email": "adelalezzawi@gmail.com"
+      "name": "Lovra Tech",
+      "homepage": "https://lovra-tech.com"
     }
   ],
   "extra": {
@@ -38,5 +38,10 @@
         "DpsoftPayments": "Dpsoft\\Payments\\Facades\\DpsoftPaymentsFacade"
       }
     }
+  },
+  "homepage": "https://github.com/lovra-tech/payments",
+  "support": {
+    "issues": "https://github.com/lovra-tech/payments/issues",
+    "source": "https://github.com/lovra-tech/payments"
   }
 }
